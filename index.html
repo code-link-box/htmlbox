@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DirectLink & Code Suite (3D Engine)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js for 3D Graphics Rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- LZ-String Compression for Sharing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .code-textarea {
+      tab-size: 2;
+      -moz-tab-size: 2;
+      white-space: pre;
+      word-wrap: normal;
+      overflow-x: auto;
+      resize: none;
+      outline: none;
+      border: none;
+    }
+    .line-numbers {
+      user-select: none;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- Top Main Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 h-13 px-4 flex items-center justify-between shrink-0 z-30 gap-3">
+    <!-- App Brand Logo -->
+    <div class="flex items-center space-x-2 shrink-0">
+      <div class="w-7 h-7 bg-brand-700 rounded flex items-center justify-center text-white font-bold text-xs tracking-tighter">
+        <i class="fa-solid fa-cube"></i>
+      </div>
+      <span class="font-bold text-slate-900 text-sm tracking-tight hidden sm:inline">DirectLink & Code Suite</span>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="flex items-center space-x-1 bg-slate-100 p-1 rounded-md border border-slate-200 overflow-x-auto text-xs font-semibold scrollbar-none">
+      <button onclick="switchMainTab('link-creator')" id="main-tab-link-creator" class="main-tab-btn px-3 py-1.5 rounded transition text-white bg-brand-700 whitespace-nowrap">
+        <i class="fa-solid fa-link text-[11px] mr-1"></i> リンク作成
+      </button>
+      <button onclick="switchMainTab('html-creator')" id="main-tab-html-creator" class="main-tab-btn px-3 py-1.5 rounded transition text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 whitespace-nowrap">
+        <i class="fa-regular fa-file-code text-[11px] mr-1"></i> HTMLファイル作成
+      </button>
+      <button onclick="switchMainTab('code-box')" id="main-tab-code-box" class="main-tab-btn px-3 py-1.5 rounded transition text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 whitespace-nowrap">
+        <i class="fa-solid fa-boxes-stacked text-[11px] mr-1"></i> Code Box (3D/コード共有)
+      </button>
+      <button onclick="switchMainTab('html-extractor')" id="main-tab-html-extractor" class="main-tab-btn px-3 py-1.5 rounded transition text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 whitespace-nowrap">
+        <i class="fa-solid fa-download text-[11px] mr-1"></i> HTML抽出
+      </button>
+      <button onclick="switchMainTab('file-converter')" id="main-tab-file-converter" class="main-tab-btn px-3 py-1.5 rounded transition text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 whitespace-nowrap">
+        <i class="fa-solid fa-arrows-rotate text-[11px] mr-1"></i> ファイルコンバータ
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Viewports Container -->
+  <div class="flex-1 flex min-h-0 min-w-0 overflow-hidden relative">
+
+    <!-- TAB 1: リンク作成 (Direct Link Creator) -->
+    <section id="view-link-creator" class="main-view flex-1 flex flex-col p-4 md:p-6 overflow-y-auto space-y-6">
+      <div class="max-w-4xl w-full mx-auto space-y-6">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">直リンク作成 (Data URI)</h2>
+          <p class="text-xs text-slate-500 mt-1">画像や音声、各種ファイルを読み込み、外部サーバー不要の直リンク（Data URI）を生成します。</p>
+        </div>
+
+        <div id="drop-zone" onclick="document.getElementById('link-file-input').click()" 
+          class="border-2 border-dashed border-slate-300 hover:border-brand-700 bg-white hover:bg-brand-50/30 rounded-lg p-8 text-center cursor-pointer transition flex flex-col items-center justify-center space-y-3">
+          <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-lg">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-700">ファイルを選択 または ドラッグ＆ドロップ</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">画像 (PNG, JPG, WebP, SVG), 音声 (MP3, WAV, OGG, M4A), 動画, その他ファイル</p>
+          </div>
+          <input type="file" id="link-file-input" class="hidden" onchange="handleLinkFileUpload(event)">
+        </div>
+
+        <div id="link-result-card" class="hidden bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="flex items-center space-x-2 truncate">
+              <i class="fa-solid fa-file text-brand-700"></i>
+              <span id="res-file-name" class="text-xs font-bold text-slate-800 truncate">file.png</span>
+              <span id="res-file-size" class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">0 KB</span>
+            </div>
+          </div>
+          <div id="res-preview-box" class="bg-slate-50 border border-slate-200 rounded p-4 flex items-center justify-center min-h-[120px]"></div>
+          <div class="space-y-1">
+            <label class="block text-xs font-semibold text-slate-700">直リンク (Data URI)</label>
+            <div class="flex gap-2">
+              <input type="text" id="res-data-uri" readonly class="flex-1 bg-slate-50 border border-slate-200 rounded px-3 py-1.5 text-xs font-mono text-slate-700 focus:outline-none truncate">
+              <button onclick="copyInput('res-data-uri')" class="px-3 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded shrink-0">コピー</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-slate-400"></i> リンク作成履歴</h3>
+            <button onclick="clearLinkHistory()" class="text-[11px] text-slate-400 hover:text-rose-600 transition">履歴消去</button>
+          </div>
+          <div id="link-history-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HTMLファイル作成 (HTML File Creator) -->
+    <section id="view-html-creator" class="main-view hidden flex-1 flex flex-col p-4 md:p-6 overflow-y-auto space-y-4">
+      <div class="max-w-5xl w-full mx-auto flex flex-col flex-1 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">HTMLファイル作成</h2>
+            <p class="text-xs text-slate-500 mt-0.5">簡単なHTMLを編集し、リアルタイム確認とファイルの保存を行えます。</p>
+          </div>
+          <button onclick="downloadCreatorHtml()" class="px-3 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> HTML保存
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-[450px]">
+          <div class="flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex justify-between items-center text-xs text-slate-600 font-semibold">
+              <span>HTMLエディタ</span>
+              <button onclick="resetCreatorTemplate()" class="text-[11px] text-slate-400 hover:text-slate-700">初期化</button>
+            </div>
+            <textarea id="creator-editor" spellcheck="false" class="code-textarea flex-1 p-3 text-xs font-mono bg-white text-slate-800 focus:outline-none" oninput="updateCreatorPreview()">Hello, World!</textarea>
+          </div>
+          <div class="flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 text-xs text-slate-600 font-semibold">プレビュー</div>
+            <iframe id="creator-preview-frame" class="w-full flex-1 border-none bg-white"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Code Box (3D & Multi-Language) -->
+    <section id="view-code-box" class="main-view hidden flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+      <!-- Code Box Header Toolbar -->
+      <div class="bg-white border-b border-slate-200 h-11 px-3 flex items-center justify-between shrink-0 gap-2 z-10">
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="toggleBoxSidebar()" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded transition" title="サイドバー開閉">
+            <i class="fa-solid fa-bars text-xs"></i>
+          </button>
+          
+          <input type="text" id="box-active-title" class="w-28 sm:w-36 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-bold text-slate-800 focus:outline-none focus:border-brand-700 truncate" onchange="updateBoxActiveTitle(this.value)">
+
+          <div class="flex items-center space-x-1">
+            <button onclick="createNewBoxProject()" class="px-2.5 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded transition flex items-center gap-1">
+              <i class="fa-solid fa-plus text-xs"></i> <span>新規作成</span>
+            </button>
+            <button onclick="confirmBoxDeleteAll()" class="px-2 py-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 rounded transition text-xs flex items-center gap-1">
+              <i class="fa-regular fa-trash-can"></i> <span class="hidden md:inline">全削除</span>
+            </button>
+          </div>
+
+          <div class="hidden lg:flex items-center text-[11px] font-mono bg-slate-100 border border-slate-200 text-slate-700 px-2 py-0.5 rounded-full" title="開封数">
+            <i class="fa-regular fa-eye text-brand-700 mr-1"></i>
+            <span>Open: <strong id="box-active-views" class="font-bold text-brand-700">0</strong></span>
+          </div>
+        </div>
+
+        <!-- Mode Toggles: Web vs Languages vs 3D Game Engine -->
+        <div class="flex bg-slate-100 p-0.5 rounded border border-slate-200 text-xs font-semibold space-x-0.5 shrink-0 overflow-x-auto scrollbar-none">
+          <button onclick="selectCodeMode('web')" id="btn-mode-web" class="px-3 py-1 rounded transition text-white bg-brand-700 whitespace-nowrap">Web (HTML/CSS/JS)</button>
+          <span class="text-slate-300 self-center px-1">|</span>
+          <button onclick="selectCodeMode('csharp')" id="btn-mode-csharp" class="px-2.5 py-1 rounded transition text-slate-600 hover:text-slate-900 bg-transparent whitespace-nowrap">C# (3D Game)</button>
+          <button onclick="selectCodeMode('cpp')" id="btn-mode-cpp" class="px-2.5 py-1 rounded transition text-slate-600 hover:text-slate-900 bg-transparent whitespace-nowrap">C++</button>
+          <button onclick="selectCodeMode('python')" id="btn-mode-python" class="px-2.5 py-1 rounded transition text-slate-600 hover:text-slate-900 bg-transparent whitespace-nowrap">Python</button>
+          <button onclick="selectCodeMode('c')" id="btn-mode-c" class="px-2.5 py-1 rounded transition text-slate-600 hover:text-slate-900 bg-transparent whitespace-nowrap">C</button>
+        </div>
+
+        <!-- Right Tools -->
+        <div class="flex items-center space-x-1 shrink-0">
+          <button onclick="openBoxShareModal()" class="px-2.5 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded flex items-center gap-1" title="共有 & 直リンク">
+            <i class="fa-solid fa-share-nodes text-brand-700"></i> <span>共有・直リンク</span>
+          </button>
+          <button onclick="downloadBoxActiveCode()" class="px-2 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium rounded" title="ダウンロード">
+            <i class="fa-solid fa-download"></i>
+          </button>
+          <button onclick="openBoxInNewTab()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium rounded flex items-center gap-1" title="別タブ表示">
+            <i class="fa-solid fa-up-right-from-square text-xs"></i> <span class="hidden sm:inline">別タブ表示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Code Box Area -->
+      <div class="flex-1 flex overflow-hidden relative w-full h-full">
+
+        <!-- Sidebar -->
+        <aside id="box-sidebar" class="w-60 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0 z-10">
+          <div class="p-2.5 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-600 uppercase tracking-wider">
+            <span><i class="fa-solid fa-folder text-brand-700 mr-1"></i> Projects</span>
+            <span id="box-save-status" class="text-[10px] font-mono text-emerald-600">保存済み</span>
+          </div>
+          <div id="box-project-list" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
+        </aside>
+
+        <!-- Code & Output Split Container -->
+        <main id="box-panes-wrapper" class="flex-1 flex flex-col md:flex-row overflow-hidden bg-slate-200 divide-y md:divide-y-0 md:divide-x divide-slate-300 w-full h-full min-w-0">
+          
+          <!-- HTML Pane -->
+          <div id="box-pane-html" class="exclusive-pane web-subpane flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>HTML</span>
+              <span id="box-stat-html" class="text-[10px] font-mono text-slate-400">1 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-html" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-html" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- CSS Pane -->
+          <div id="box-pane-css" class="exclusive-pane web-subpane flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>CSS</span>
+              <span id="box-stat-css" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-css" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-css" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- JS Pane -->
+          <div id="box-pane-js" class="exclusive-pane web-subpane flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>JavaScript</span>
+              <span id="box-stat-js" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-js" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-js" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- C# 3D Game Engine Pane -->
+          <div id="box-pane-csharp" class="exclusive-pane lang-pane hidden flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>C# (.cs) - 3D 簡易ゲーム・グラフィック</span>
+              <span id="box-stat-csharp" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-csharp" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-csharp" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- C++ Pane -->
+          <div id="box-pane-cpp" class="exclusive-pane lang-pane hidden flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>C++ (.cpp)</span>
+              <span id="box-stat-cpp" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-cpp" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-cpp" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- Python Pane -->
+          <div id="box-pane-python" class="exclusive-pane lang-pane hidden flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>Python (.py)</span>
+              <span id="box-stat-python" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-python" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-python" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- C Pane -->
+          <div id="box-pane-c" class="exclusive-pane lang-pane hidden flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span>C Language (.c)</span>
+              <span id="box-stat-c" class="text-[10px] font-mono text-slate-400">0 行</span>
+            </div>
+            <div class="flex-1 flex min-h-0 relative overflow-hidden font-mono text-xs">
+              <div id="box-lines-c" class="line-numbers w-8 py-2.5 bg-slate-50 border-r border-slate-200 text-slate-400 text-right pr-2 shrink-0">1</div>
+              <textarea id="box-editor-c" spellcheck="false" class="code-textarea flex-1 w-full h-full p-2.5 text-slate-800 bg-transparent border-none"></textarea>
+            </div>
+          </div>
+
+          <!-- Output / 3D Graphics Canvas Pane -->
+          <div id="box-pane-output" class="flex-1 min-w-0 w-full md:w-auto flex flex-col bg-white overflow-hidden h-full">
+            <div class="bg-slate-50 border-b border-slate-200 px-3 py-1 flex justify-between items-center text-xs text-slate-600 font-semibold shrink-0">
+              <span id="output-title" class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> 3D プレビュー / 出力</span>
+              <button onclick="refreshOutput()" class="text-slate-400 hover:text-slate-700 text-[11px]" title="再描画"><i class="fa-solid fa-rotate-right"></i></button>
+            </div>
+            <div id="output-container" class="w-full flex-1 min-h-0 bg-slate-900 overflow-hidden flex flex-col relative">
+              <iframe id="box-preview-frame" class="w-full flex-1 border-none bg-white"></iframe>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- TAB 4: HTML抽出 (HTML Extractor) -->
+    <section id="view-html-extractor" class="main-view hidden flex-1 flex flex-col p-4 md:p-6 overflow-y-auto space-y-4">
+      <div class="max-w-4xl w-full mx-auto space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">HTML抽出（リンクから）</h2>
+          <p class="text-xs text-slate-500 mt-0.5">URL / Data URI / 圧縮共有リンクからHTMLコードを読み込み抽出します。</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <label class="block text-xs font-bold text-slate-700">ソースURL / Data URI / 共有リンク</label>
+          <div class="flex gap-2">
+            <input type="text" id="ext-source-input" placeholder="https://example.com または #share=..." class="flex-1 bg-slate-50 border border-slate-200 rounded px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none">
+            <button onclick="extractHtmlFromSource()" class="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded shrink-0">抽出実行</button>
+          </div>
+        </div>
+        <div id="ext-result-card" class="hidden bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <span class="text-xs font-bold text-slate-800">抽出されたHTML</span>
+            <span id="ext-stats-badge" class="text-[11px] font-mono text-slate-500">0 行</span>
+          </div>
+          <textarea id="ext-output-text" readonly class="code-textarea w-full h-64 bg-slate-50 border border-slate-200 rounded p-3 text-xs font-mono text-slate-800"></textarea>
+          <div class="flex gap-2 pt-1">
+            <button onclick="sendExtractedToCreator()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded">HTMLファイル作成へ送る</button>
+            <button onclick="sendExtractedToBox()" class="px-3 py-1.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold rounded">Code Box へ送る</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ファイルコンバータ (File Converter) -->
+    <section id="view-file-converter" class="main-view hidden flex-1 flex flex-col p-4 md:p-6 overflow-y-auto space-y-6">
+      <div class="max-w-4xl w-full mx-auto space-y-6">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">ファイルコンバータ</h2>
+          <p class="text-xs text-slate-500 mt-0.5">画像変換やデータ相互変換を行います。</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg p-4 space-y-4">
+          <div class="flex border-b border-slate-200 text-xs font-bold text-slate-600 gap-4 pb-2">
+            <button onclick="switchConvType('image')" id="conv-tab-image" class="text-brand-700 border-b-2 border-brand-700 pb-1">画像変換</button>
+            <button onclick="switchConvType('data')" id="conv-tab-data" class="text-slate-500 hover:text-slate-800 pb-1">データ変換</button>
+          </div>
+          <div id="conv-section-image" class="space-y-4">
+            <input type="file" id="conv-img-file" accept="image/*" class="text-xs text-slate-600">
+            <button onclick="convertImage()" class="px-4 py-2 bg-brand-700 text-white text-xs font-semibold rounded">画像変換を実行</button>
+          </div>
+          <div id="conv-section-data" class="hidden space-y-4">
+            <textarea id="conv-data-input" class="code-textarea w-full h-32 bg-slate-50 border border-slate-200 rounded p-2 text-xs font-mono"></textarea>
+          </div>
+        </div>
+        <div id="conv-result-card" class="hidden bg-white border border-slate-200 rounded-lg p-4 space-y-3">
+          <div id="conv-result-box" class="p-3 bg-slate-50 border rounded text-xs font-mono"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Share & Direct Link Modal -->
+  <div id="box-share-modal" class="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white border border-slate-200 rounded-lg max-w-lg w-full p-5 space-y-4 shadow-lg">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 class="text-sm font-bold text-slate-900">Code Box 共有 & 直リンク</h3>
+        <button onclick="closeBoxShareModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-1">
+        <label class="block text-xs font-bold text-slate-700">圧縮共有URL</label>
+        <div class="flex gap-2">
+          <input type="text" id="box-share-url-input" readonly class="flex-1 bg-slate-50 border rounded px-2 py-1.5 text-xs font-mono">
+          <button onclick="copyInput('box-share-url-input')" class="px-3 py-1.5 bg-brand-700 text-white text-xs rounded">コピー</button>
+        </div>
+      </div>
+      <div class="space-y-1 pt-2 border-t">
+        <label class="block text-xs font-bold text-slate-700">直リンク Data URI (3Dゲーム実行可能)</label>
+        <div class="flex gap-2">
+          <input type="text" id="box-data-uri-input" readonly class="flex-1 bg-slate-50 border rounded px-2 py-1.5 text-xs font-mono">
+          <button onclick="copyInput('box-data-uri-input')" class="px-3 py-1.5 bg-slate-700 text-white text-xs rounded">コピー</button>
+        </div>
+      </div>
+      <div class="pt-2 flex justify-end">
+        <button onclick="closeBoxShareModal()" class="px-4 py-1.5 bg-slate-100 text-xs font-semibold rounded">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-lg border shadow-lg max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-sm font-bold" id="confirm-title">確認</h3>
+      <p class="text-xs text-slate-500" id="confirm-desc">実行しますか？</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-3 py-1.5 bg-slate-100 text-xs rounded">キャンセル</button>
+        <button id="confirm-action-btn" class="px-3.5 py-1.5 bg-rose-600 text-white text-xs rounded">実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-2.5 rounded shadow-lg transform translate-y-20 opacity-0 transition-all z-50 flex items-center gap-2">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toast-message">完了しました</span>
+  </div>
+
+  <script>
+    function switchMainTab(tabId) {
+      document.querySelectorAll('.main-view').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.main-tab-btn').forEach(btn => {
+        btn.classList.remove('bg-brand-700', 'text-white');
+        btn.classList.add('text-slate-600', 'hover:text-slate-900');
+      });
+      document.getElementById(`view-${tabId}`).classList.remove('hidden');
+      document.getElementById(`main-tab-${tabId}`).classList.add('bg-brand-700', 'text-white');
+      if (tabId === 'code-box') refreshOutput();
+    }
+
+    function copyInput(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el || !el.value) return;
+      navigator.clipboard.writeText(el.value).then(() => showToast('コピーしました'));
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2000);
+    }
+
+    let confirmHandler = null;
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      confirmHandler = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+    function closeConfirmModal() { document.getElementById('confirm-modal').classList.add('hidden'); }
+    document.getElementById('confirm-action-btn').addEventListener('click', () => {
+      if (confirmHandler) confirmHandler();
+      closeConfirmModal();
+    });
+
+    // Code Box Logic
+    let boxProjects = [];
+    let boxActiveId = null;
+    let boxSidebarOpen = true;
+    let currentCodeMode = 'web';
+
+    const BOX_STORAGE_KEY = 'codebox_3d_projects_v2';
+
+    function initBoxApp() { loadBoxProjects(); }
+
+    function loadBoxProjects(selectFirst = true) {
+      try {
+        const stored = localStorage.getItem(BOX_STORAGE_KEY);
+        if (stored) boxProjects = JSON.parse(stored);
+      } catch (e) { boxProjects = []; }
+
+      if (!boxProjects || boxProjects.length === 0) {
+        createDefaultBoxProject();
+      } else {
+        renderBoxSidebarList();
+        if (selectFirst || !boxActiveId) selectBoxProject(boxProjects[0].id);
+      }
+    }
+
+    function saveBoxProjects() {
+      try { localStorage.setItem(BOX_STORAGE_KEY, JSON.stringify(boxProjects)); } catch (e) {}
+    }
+
+    function createDefaultBoxProject() {
+      const p = {
+        id: 'proj_' + Date.now(),
+        title: '3D Game Cube',
+        html: '<h1>3D Web App</h1>',
+        css: 'body { background: #111; color: white; font-family: sans-serif; text-align: center; }',
+        js: 'console.log("Web App Started");',
+        csharp: '// C# 3D Game Engine (Three.js 連携)\n// キューブを作成して回転させる3Dスクリプト\n\nvar geometry = new THREE.BoxGeometry(2, 2, 2);\nvar material = new THREE.MeshBasicMaterial({ color: 0x7c3aed, wireframe: false });\nvar cube = new THREE.Mesh(geometry, material);\nscene.add(cube);\n\n// 毎フレームのループ処理\nfunction update() {\n    cube.rotation.x += 0.01;\n    cube.rotation.y += 0.02;\n}',
+        cpp: '// C++ 3D Code\n',
+        python: '# Python 3D Code\n',
+        c: '// C Code\n',
+        views: 0
+      };
+      boxProjects = [p];
+      saveBoxProjects();
+      renderBoxSidebarList();
+      selectBoxProject(p.id);
+    }
+
+    function createNewBoxProject() {
+      const p = {
+        id: 'proj_' + Date.now(),
+        title: `Project ${boxProjects.length + 1}`,
+        html: '', css: '', js: '',
+        csharp: 'var geometry = new THREE.SphereGeometry(1.5, 32, 32);\nvar material = new THREE.MeshNormalMaterial();\nvar sphere = new THREE.Mesh(geometry, material);\nscene.add(sphere);\n\nfunction update() {\n    sphere.rotation.y += 0.01;\n}',
+        cpp: '', python: '', c: '', views: 0
+      };
+      boxProjects.unshift(p);
+      saveBoxProjects();
+      renderBoxSidebarList();
+      selectBoxProject(p.id);
+    }
+
+    function selectBoxProject(id) {
+      boxActiveId = id;
+      const proj = boxProjects.find(p => p.id === id);
+      if (!proj) return;
+
+      document.getElementById('box-active-title').value = proj.title;
+      ['html', 'css', 'js', 'python', 'c', 'cpp', 'csharp'].forEach(lang => {
+        const ed = document.getElementById(`box-editor-${lang}`);
+        if (ed) ed.value = proj[lang] || '';
+      });
+      document.getElementById('box-active-views').textContent = proj.views || 0;
+
+      updateBoxLineNumbers();
+      refreshOutput();
+      renderBoxSidebarList();
+    }
+
+    function updateBoxActiveTitle(val) {
+      const proj = boxProjects.find(p => p.id === boxActiveId);
+      if (proj && val.trim()) { proj.title = val.trim(); saveBoxProjects(); renderBoxSidebarList(); }
+    }
+
+    function toggleBoxSidebar() {
+      boxSidebarOpen = !boxSidebarOpen;
+      document.getElementById('box-sidebar').classList.toggle('-ml-60', !boxSidebarOpen);
+    }
+
+    function renderBoxSidebarList() {
+      const list = document.getElementById('box-project-list');
+      list.innerHTML = '';
+      boxProjects.forEach(p => {
+        const isActive = p.id === boxActiveId;
+        const div = document.createElement('div');
+        div.className = `h-9 px-2 rounded text-xs flex items-center justify-between cursor-pointer border ${isActive ? 'bg-brand-50 text-brand-700 font-bold border-brand-100' : 'bg-white hover:bg-slate-100 text-slate-700'}`;
+        div.onclick = () => selectBoxProject(p.id);
+        div.innerHTML = `<span class="truncate">${escapeHtml(p.title)}</span><span class="text-[10px] text-slate-400">Open:${p.views||0}</span>`;
+        list.appendChild(div);
+      });
+    }
+
+    function selectCodeMode(mode) {
+      currentCodeMode = mode;
+      ['web', 'csharp', 'cpp', 'python', 'c'].forEach(m => {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        if (!btn) return;
+        btn.className = m === mode ? 'px-3 py-1 rounded transition text-white bg-brand-700 font-semibold whitespace-nowrap' : 'px-2.5 py-1 rounded transition text-slate-600 hover:text-slate-900 bg-transparent whitespace-nowrap';
+      });
+
+      document.querySelectorAll('.exclusive-pane').forEach(el => el.classList.add('hidden'));
+
+      if (mode === 'web') {
+        document.querySelectorAll('.web-subpane').forEach(el => el.classList.remove('hidden'));
+      } else {
+        document.getElementById(`box-pane-${mode}`).classList.remove('hidden');
+      }
+
+      updateBoxLineNumbers();
+      refreshOutput();
+    }
+
+    function updateBoxLineNumbers() {
+      ['html', 'css', 'js', 'python', 'c', 'cpp', 'csharp'].forEach(type => {
+        const ed = document.getElementById(`box-editor-${type}`);
+        if (!ed) return;
+        const lines = ed.value.split('\n').length;
+        document.getElementById(`box-stat-${type}`).textContent = `${lines} 行`;
+        let numHtml = '';
+        for (let i = 1; i <= lines; i++) numHtml += i + '<br>';
+        const lineEl = document.getElementById(`box-lines-${type}`);
+        if (lineEl) lineEl.innerHTML = numHtml;
+      });
+    }
+
+    // 3DゲームをレンダリングするHTMLコードを生成
+    function buildExecutableHtml() {
+      if (currentCodeMode === 'web') {
+        const html = document.getElementById('box-editor-html').value || '';
+        const css = document.getElementById('box-editor-css').value || '';
+        const js = document.getElementById('box-editor-js').value || '';
+        return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>${html}<script>${js}<\/script></body></html>`;
+      } else {
+        const code = document.getElementById(`box-editor-${currentCodeMode}`).value || '';
+        return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{margin:0;overflow:hidden;background:#0f172a;}</style></head><body><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script><script>const renderer = new THREE.WebGLRenderer({antialias:true});renderer.setSize(window.innerWidth, window.innerHeight);document.body.appendChild(renderer.domElement);const scene = new THREE.Scene();const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);camera.position.z = 5;const light = new THREE.PointLight(0xffffff, 1, 100);light.position.set(10,10,10);scene.add(light);scene.add(new THREE.AmbientLight(0x404040));let update = null;try{const run = new Function('THREE','scene','camera','renderer', ${JSON.stringify(code)});run(THREE,scene,camera,renderer);}catch(e){console.error(e);}function animate(){requestAnimationFrame(animate);if(typeof update==='function')update();renderer.render(scene,camera);}animate();window.addEventListener('resize', ()=>{camera.aspect = window.innerWidth / window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth, window.innerHeight);});<\/script></body></html>`;
+      }
+    }
+
+    function refreshOutput() {
+      const iframe = document.getElementById('box-preview-frame');
+      const titleEl = document.getElementById('output-title');
+
+      if (currentCodeMode === 'web') {
+        titleEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> プレビュー';
+      } else {
+        titleEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-brand-700"></span> 3Dゲームプレビュー (${currentCodeMode.toUpperCase()})`;
+      }
+      iframe.srcdoc = buildExecutableHtml();
+    }
+
+    function openBoxInNewTab() {
+      const proj = boxProjects.find(p => p.id === boxActiveId);
+      if (proj) { proj.views = (proj.views || 0) + 1; saveBoxProjects(); renderBoxSidebarList(); }
+
+      const docStr = buildExecutableHtml();
+      const blob = new Blob([docStr], { type: 'text/html;charset=utf-8' });
+      window.open(URL.createObjectURL(blob), '_blank');
+    }
+
+    function downloadBoxActiveCode() {
+      const proj = boxProjects.find(p => p.id === boxActiveId);
+      if (proj) { proj.views = (proj.views || 0) + 1; saveBoxProjects(); renderBoxSidebarList(); }
+
+      let targetLang = currentCodeMode === 'web' ? 'html' : currentCodeMode;
+      const content = document.getElementById(`box-editor-${targetLang}`).value || '';
+      const blob = new Blob([content], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${proj ? proj.title : 'code'}.${targetLang === 'csharp' ? 'cs' : targetLang}`;
+      a.click();
+    }
+
+    function openBoxShareModal() {
+      const proj = boxProjects.find(p => p.id === boxActiveId);
+      const data = {
+        title: proj ? proj.title : 'Shared',
+        html: document.getElementById('box-editor-html').value,
+        css: document.getElementById('box-editor-css').value,
+        js: document.getElementById('box-editor-js').value,
+        csharp: document.getElementById('box-editor-csharp').value,
+        cpp: document.getElementById('box-editor-cpp').value,
+        python: document.getElementById('box-editor-python').value,
+        c: document.getElementById('box-editor-c').value
+      };
+      const compressed = LZString.compressToEncodedURIComponent(JSON.stringify(data));
+      document.getElementById('box-share-url-input').value = `${window.location.origin}${window.location.pathname}#share=${compressed}`;
+      
+      // 直リンクは「実行可能な3Dゲーム画面HTML」のData URIを出力
+      const docStr = buildExecutableHtml();
+      document.getElementById('box-data-uri-input').value = `data:text/html;charset=utf-8,${encodeURIComponent(docStr)}`;
+      document.getElementById('box-share-modal').classList.remove('hidden');
+    }
+
+    function closeBoxShareModal() { document.getElementById('box-share-modal').classList.add('hidden'); }
+
+    // Bind inputs
+    ['html', 'css', 'js', 'python', 'c', 'cpp', 'csharp'].forEach(type => {
+      const ed = document.getElementById(`box-editor-${type}`);
+      if (!ed) return;
+      ed.addEventListener('input', () => {
+        const proj = boxProjects.find(p => p.id === boxActiveId);
+        if (proj) { proj[type] = ed.value; saveBoxProjects(); }
+        updateBoxLineNumbers();
+        refreshOutput();
+      });
+    });
+
+    function escapeHtml(str) { return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initBoxApp();
+      switchMainTab('code-box');
+    });
+  </script>
+</body>
+</html>
